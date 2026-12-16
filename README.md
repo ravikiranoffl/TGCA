@@ -53,13 +53,13 @@ graph TD
     end
 
     %% Process Flow with distinct arrow types
-    A ==>|Triggers Daily @ 5:00 AM| B
+    A ==>|03:42 and 20:42 IST| B
     
     B -- "1. Dual-Key Fallback Query" --> C
     C -- "2. Returns Curated Intelligence" --> B
     
     B ==>|"3. Generates YYYY-MM-DD.md"| D
-    B ==>|"4. Prompts UI Generation"| E
+    B ==>|"4. Formats summary locally"| E
     
     D -.->|"Compounds over time into"| F
     E ===>|"Delivers Daily Briefing"| G
@@ -87,7 +87,7 @@ A custom Python script that:
 *   Maintains a clean chronological dataset with zero database overhead.
 
 ### 4. The Designer (HTML Generation)
-The Markdown report is passed back to Gemini with strict UI instructions to generate a responsive, dynamically themed HTML newsletter for the **GNPS (Global News Premium Subscribers)** extension.
+Python escapes the summary and links to the archive. No extra model call is needed.
 
 ---
 
@@ -98,7 +98,7 @@ TGCA/
 │   ├── 2026-03-27.md
 │   ├── 2026-03-28.md
 │   └── 2026-03-29.md
-└── main.py
+└── generate_news.py
 ```
 *Each file contains a structured daily intelligence brief covering global events, tech trends, and economic shifts.*
 
@@ -118,37 +118,13 @@ All data is stored purely in Markdown, ensuring ultimate portability and long-te
 
 ## Setup and Deployment
 
-### 1. Add Repository Secrets
-Navigate to **Settings** -> **Secrets and variables** -> **Actions** and add your credentials:
-*   `GEMINI_API_KEY`
-*   `GEMINI_API_KEY_2` (Optional Fallback)
-*   `EMAIL_USERNAME`
-*   `EMAIL_PASSWORD` (App Password)
+The generator uses Python 3.12 and the standard library. Run `python -m unittest -v` for offline tests. Run `python generate_news.py` in a clean checkout to generate local files without pushing or sending email.
 
-### 2. Install Dependencies
-Ensure your workflow includes the required SDKs:
-```bash
-pip install google-genai
-```
+In **Settings → Secrets and variables → Actions**, configure these repository secrets.
 
-### 3. Configure the Cron Job
-Edit your workflow file to set your preferred delivery schedule (Note: GitHub Actions uses UTC time):
-```yaml
-# .github/workflows/main.yml
-on:
-  schedule:
-    - cron: '30 01 * * *' # Runs at 7:00 AM IST
-```
+- `GEMINI_API_KEY` enables Gemini analysis. `GEMINI_API_KEY_2` is an optional spare.
+- `GMAIL_USER` and `GMAIL_APP_PASSWORD` enable delivery to the configured Gmail address after a successful push. Without them the archive still updates.
 
----
+The generator checks recent Google News RSS items and tries Gemini Flash with Google Search. If grounding fails, it can retry with just the headlines. Check the source label at the top of the report. When no complete analysis is available, a dated headline digest with links can be published instead. A digest never replaces a full edition for the same IST date. Without recent headlines or a grounded report the run fails before writing files.
 
-## Conclusion
-
-This project began as a way to reduce noise and organize information. It evolved into an enterprise-grade system that removes manual effort, produces consistent output, and builds long-term value automatically.
-
-Instead of consuming information reactively, this pipeline curates, stores, and compounds it over time. 
-
-**Fork the repository, add your API keys, and let the system run.**
-
----
-*Built with Python, GitHub Actions, and Google Gemini.*
+The workflow in `.github/workflows/daily_news.yml` runs on main at 03:42 and 20:42 IST. Use **Actions → The Gemini Chronicle Agent → Run workflow** to publish manually. Code pushes run tests and a live generation preview without publishing or emailing.
