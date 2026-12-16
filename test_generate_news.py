@@ -25,6 +25,11 @@ def response(report, grounded=False):
 
 class TestNews(unittest.TestCase):
     def setUp(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        capture = redirect_stdout(StringIO())
+        capture.__enter__()
+        self.addCleanup(capture.__exit__, None, None, None)
         env = patch.dict(os.environ, {"GEMINI_API_KEY": "fake"}, clear=True)
         env.start()
         self.addCleanup(env.stop)
@@ -82,3 +87,11 @@ class TestNews(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             news.publish(NOW)
         self.assertFalse(Path("email_body.html").exists())
+
+    @patch.object(news, "download")
+    def test_model_diversity(self, get):
+        names = ["3.7-flash", "3.8-flash", "3.5-flash-lite", "3.4-flash-lite", "4.0-flash-image"]
+        get.return_value = json.dumps({"models": [
+            {"name": "models/gemini-" + name, "supportedGenerationMethods": ["generateContent"]}
+            for name in names]})
+        self.assertEqual(news.models("fake"), ["gemini-3.8-flash", "gemini-3.5-flash-lite"])

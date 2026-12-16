@@ -275,8 +275,10 @@ def models(key):
                  if "generateContent" in m.get("supportedGenerationMethods", [])
                  and re.fullmatch(r"models/gemini-\d+(?:\.\d+)?-flash(?:-lite)?", m["name"])]
         if names:
-            return sorted(names, key=lambda n: (tuple(map(int, n.split("-")[1].split("."))),
-                                                not n.endswith("lite")), reverse=True)[:2]
+            names.sort(key=lambda n: tuple(map(int, n.split("-")[1].split("."))), reverse=True)
+            standard = [n for n in names if not n.endswith("-lite")]
+            lite = [n for n in names if n.endswith("-lite")]
+            return [standard[0], lite[0]] if standard and lite else names[:2]
     except (OSError, ValueError, KeyError, TypeError):
         print("Model listing unavailable, trying Flash aliases")
     return ["gemini-flash-latest", "gemini-flash-lite-latest"]
@@ -318,6 +320,7 @@ def briefing(now, groups):
                                      if not p.get("thought"))
                     if summary(report) and now.date().isoformat() in report and "[...]" not in report:
                         mode = "Google Search" if search else "RSS headlines only"
+                        print(f"Complete briefing from {model} using {mode}")
                         return f"> {model} · {mode}\n\n" + report
                     print(f"Incomplete report from {model}")
                 except HTTPError as exc:
