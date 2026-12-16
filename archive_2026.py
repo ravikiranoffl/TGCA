@@ -15,21 +15,27 @@ def emit(label,obj):
         print('DATA',label,i,data[i:i+5000])
 
 
-def events(month):
-    url='https://en.wikipedia.org/wiki/Portal:Current_events/'+month+'_2026'
-    s=BeautifulSoup(get(url).content,'html.parser')
-    result={}
-    for day in s.select('.current-events-main'):
-        data=[]
-        for li in day.select('.current-events-content li'):
-            links=[a['href'] for a in li.select('a.external[href]') if a['href'].startswith('https://')]
-            if links and not li.find('ul'):
-                for a in li.select('a.external'):a.decompose()
-                data.append([' '.join(li.get_text().split()),links[0]])
-        result[day['id']]=data
-    emit(month,result)
-for month in ['November','December']:events(month)
+for code in ['DCOILBRENTEU','SP500','DGS10','DCOILWTICO']:
+    try:
+        r=get('https://fred.stlouisfed.org/graph/fredgraph.csv?id='+code+'&cosd=2026-10-29&coed=2026-12-15')
+        emit(code,r.text[-2000:])
+    except Exception as e: print('ERR',code,e)
+try:
+    s=BeautifulSoup(get('https://apod.nasa.gov/apod/archivepix.html').content,'html.parser')
+    emit('nasa',[[a['href'],a.get_text(strip=True)] for a in s.select('a[href^="ap261"]')])
+except Exception as e:print('ERR',e)
 for month in ['11','12']:
-    s=BeautifulSoup(get('https://www.sciencedaily.com/releases/2026/'+month+'/').content,'html.parser')
-    print('SCI',str(s.title),str(s.select('a[href*="/releases/2026/"]')[:2])[:350])
-    emit('sci'+month,[[a['href'],a.get_text(strip=True)] for a in s.select('a[href*="/releases/2026/"]')])
+    try:
+        s=BeautifulSoup(get('https://www.sciencedaily.com/releases/2026/'+month+'/').content,'html.parser')
+        articles=[a['href'] for a in s.select('a[href]') if re.match(r'261[12][0-9]+.htm',a['href'])]
+        print('FOUND',len(articles),articles[:2])
+        if not articles: print(str(s)[:450])
+        data={}
+        for path in articles:
+            if path[:6] in data or path[:6]>'261215': continue
+            url='https://www.sciencedaily.com/releases/2026/'+month+'/'+path
+            page=BeautifulSoup(get(url).content,'html.parser')
+            data[path[:6]]=[url,page.title.get_text(),page.select_one('meta[name="description"]')['content'] if page.select_one('meta[name="description"]') else '',page.get_text(' ',strip=True).split('Date:')[-1][:85]]
+            time.sleep(1)
+        emit('discover'+month,data)
+    except Exception as e:print('ERR',e)
